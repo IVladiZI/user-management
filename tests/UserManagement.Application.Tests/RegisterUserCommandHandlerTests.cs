@@ -3,10 +3,10 @@ using Moq;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using UserManagement.Application.Exceptions;
 using UserManagement.Application.Users.Commands.RegisterUser;
 using UserManagement.Domain;
 using UserManagement.Domain.Errors;
-using UserManagement.Domain.Exceptions;
 using UserManagement.Domain.Repositories;
 using Xunit;
 
@@ -37,8 +37,8 @@ public class RegisterUserCommandHandlerTests
 
         var act = async () => await handler.Handle(cmd, CancellationToken.None);
 
-        var ex = await act.Should().ThrowAsync<BusinessException>();
-        ex.Which.ErrorCode.Should().Be(BusinessErrorCode.ExistingDocumentNumber);
+        var ex = await act.Should().ThrowAsync<ValidationException>();
+        ex.Which.Errors.Should().Contain(e => e.Code == BusinessErrorCode.ExistingDocumentNumber && e.Detail == "DOC-2");
         _repo.Verify(r => r.ExistsByEmailAsync(It.IsAny<Email>(), It.IsAny<CancellationToken>()), Times.Never);
         _repo.Verify(r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
         _uow.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
@@ -64,8 +64,8 @@ public class RegisterUserCommandHandlerTests
 
         var act = async () => await handler.Handle(cmd, CancellationToken.None);
 
-        var ex = await act.Should().ThrowAsync<BusinessException>();
-        ex.Which.ErrorCode.Should().Be(BusinessErrorCode.ExistingEmail);
+        var ex = await act.Should().ThrowAsync<ValidationException>();
+        ex.Which.Errors.Should().Contain(e => e.Code == BusinessErrorCode.ExistingEmail && e.Detail == "johnn@doe.com");
         _repo.Verify(r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
         _uow.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }

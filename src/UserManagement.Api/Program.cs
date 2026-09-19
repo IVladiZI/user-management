@@ -33,7 +33,10 @@ builder.Services.AddSwaggerGen(options =>
     options.IncludeXmlComments(xmlPath);
 });
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add(typeof(UserManagement.Api.Filters.ResultToActionResultFilter));
+});
 
 // Bind de opciones tipadas para Npgsql/EF
 builder.Services.Configure<DatabaseNpgsqlOptions>(

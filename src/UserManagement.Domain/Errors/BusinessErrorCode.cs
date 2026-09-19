@@ -8,6 +8,6 @@ public enum BusinessErrorCode
     InvalidDocumentNumber,
     ExistingDocumentNumber,
     InvalidFullName,
-    UnderageUser,
+    InvalidAge,
     UserNotFound
 }

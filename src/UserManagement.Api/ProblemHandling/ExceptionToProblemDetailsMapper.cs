@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using System.Net;
-using UserManagement.Domain.Exceptions;
+using System.Text.RegularExpressions;
+using UserManagement.Application.Exceptions;
 using UserManagement.Domain.Errors;
+using UserManagement.Domain.Exceptions;
 
 namespace UserManagement.Api.ProblemHandling;
 
@@ -38,6 +40,10 @@ public class ExceptionToProblemDetailsMapper : IExceptionToProblemDetailsMapper
                 context, (int)HttpStatusCode.Conflict,
                 "Error al actualizar datos",
                 "Ocurrió un problema al persistir cambios."),
+
+            ValidationException vex =>
+                BuildValidationProblemDetails(context, vex),
+
             BusinessException bex when bex.ErrorCode == BusinessErrorCode.UserNotFound => new ProblemDetails
             {
                 Status = StatusCodes.Status404NotFound,
@@ -46,6 +52,7 @@ public class ExceptionToProblemDetailsMapper : IExceptionToProblemDetailsMapper
                 Type = $"https://yourdomain.com/errors/{bex.ErrorCode}",
                 Instance = context.Request.Path
             },
+
             BusinessException bex => new ProblemDetails
             {
                 Status = StatusCodes.Status400BadRequest,
@@ -54,10 +61,56 @@ public class ExceptionToProblemDetailsMapper : IExceptionToProblemDetailsMapper
                 Type = $"https://yourdomain.com/errors/{bex.ErrorCode}",
                 Instance = context.Request.Path
             },
+
             _ => _factory.CreateProblemDetails(
                 context, (int)HttpStatusCode.InternalServerError,
                 "Error interno del servidor",
                 "Ocurrió un error inesperado.")
         };
+    }
+
+    private static readonly Regex PlaceholderRegex = new(@"\{\d+\}", RegexOptions.Compiled);
+    private static readonly Regex DoubleSpaceRegex = new(@"\s{2,}", RegexOptions.Compiled);
+
+    private static ProblemDetails BuildValidationProblemDetails(HttpContext context, ValidationException vex)
+    {
+        var pd = new ProblemDetails
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = "Validation errors",
+            Detail = "Se encontraron errores de validación",
+            Type = "https://yourdomain.com/errors/validation",
+            Instance = context.Request.Path
+        };
+
+        pd.Extensions["errors"] = vex.Errors
+            .Select(e =>
+            {
+                var template = BusinessErrorMessages.Messages.TryGetValue(e.Code, out var tmpl) ? tmpl : e.Detail ?? e.Code.ToString();
+                string message;
+                if (!string.IsNullOrWhiteSpace(e.Detail))
+                {
+                    try
+                    {
+                        message = string.Format(template, e.Detail);
+                    }
+                    catch
+                    {
+                        message = $"{template} {e.Detail}";
+                    }
+                }
+                else
+                {
+                    // Limpiar placeholders si no hay detalle
+                    var cleaned = PlaceholderRegex.Replace(template, string.Empty);
+                    cleaned = DoubleSpaceRegex.Replace(cleaned, " ").Trim();
+                    message = cleaned;
+                }
+
+                return new { code = e.Code.ToString(), message, detail = e.Detail };
+            })
+            .ToArray();
+
+        return pd;
     }
 }

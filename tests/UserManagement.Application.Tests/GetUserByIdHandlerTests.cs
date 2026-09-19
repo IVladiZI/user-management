@@ -20,11 +20,16 @@ public class GetUserByIdHandlerTests
     public async Task Handle_Should_Return_Result_When_User_Exists()
     {
         var id = Guid.NewGuid();
-        var user = User.Create(
+
+        // Usar TryCreate en lugar de Create o reflexión
+        var createResult = User.TryCreate(
             new FullName("John", "Doe", "Smith"),
             new Document("DOC-1"),
             new Email("john@doe.com"),
             new DateOnly(DateTime.UtcNow.Year - 25, 1, 1));
+
+        createResult.IsSuccess.Should().BeTrue();
+        var user = createResult.Value!;
 
         // Forzar el Id para que coincida con la consulta
         typeof(User).GetProperty(nameof(User.Id))!.SetValue(user, id);

@@ -13,14 +13,6 @@ public partial class BusinessException : Exception
         ErrorCode = errorCode;
     }
 
-    public BusinessException(BusinessErrorCode errorCode, string message)
-        : base(string.IsNullOrWhiteSpace(message)
-            ? CleanPlaceholders(BusinessErrorMessages.Messages[errorCode])
-            : message)
-    {
-        ErrorCode = errorCode;
-    }
-
     // Constructor con parámetros: formatea usando la plantilla del diccionario
     public BusinessException(BusinessErrorCode errorCode, params object[] args)
         : base(FormatMessage(errorCode, args))

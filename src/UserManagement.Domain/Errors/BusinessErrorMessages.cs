@@ -10,7 +10,7 @@ public static class BusinessErrorMessages
         { BusinessErrorCode.InvalidDocumentNumber, "El número de documento de identidad no es válido: {0}" },
         { BusinessErrorCode.ExistingDocumentNumber, "El número de documento de identidad ya fue registrado anteriormente: {0}" },
         { BusinessErrorCode.InvalidFullName, "El nombre completo no es válido: {0}" },
-        { BusinessErrorCode.UnderageUser, "El usuario debe ser mayor de edad." },
+        { BusinessErrorCode.InvalidAge, "El usuario debe ser mayor de edad." },
         { BusinessErrorCode.UserNotFound, "No se tiene registrado al usuario: {0}" }
     };
 }

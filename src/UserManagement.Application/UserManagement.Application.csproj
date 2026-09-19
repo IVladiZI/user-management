@@ -1,11 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\UserManagement.Domain\UserManagement.Domain.csproj" />
+    <Compile Remove="Users\Mappings\**" />
+    <EmbeddedResource Remove="Users\Mappings\**" />
+    <None Remove="Users\Mappings\**" />
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Users\Mappings\" />
+    <ProjectReference Include="..\UserManagement.Domain\UserManagement.Domain.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

@@ -1,8 +1,10 @@
 using UserManagement.Application.Common.Mediator;
+using UserManagement.Application.Exceptions;
+using UserManagement.Domain.Common;
 
 namespace UserManagement.Application.Users.Commands.RegisterUser;
 
-public sealed class RegisterUserCommand : IRequest<Guid>
+public sealed class RegisterUserCommand : IRequest<Result<Guid, ValidationError[]>>
 {
     public string Name { get; init; } = null!;
     public string LastName { get; init; } = null!;
