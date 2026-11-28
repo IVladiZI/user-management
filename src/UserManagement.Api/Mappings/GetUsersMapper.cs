@@ -17,6 +17,6 @@ public static class GetUsersMapper
                 user.DocumentNumber,
                 user.Email,
                 user.BirthDate,
-                user.Status))];
+                user.Status.ToString()))];
     }
 }

@@ -14,6 +14,6 @@ internal static class UserResponseMapper
             result.DocumentNumber,
             result.Email,
             result.BirthDate,
-            result.Status
+            result.Status.ToString()
         );
 }

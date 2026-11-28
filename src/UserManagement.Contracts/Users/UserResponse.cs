@@ -1,5 +1,3 @@
-using UserManagement.Domain.Enums;
-
 namespace UserManagement.Contracts.Users;
 
 public record UserResponse(
@@ -10,4 +8,4 @@ public record UserResponse(
     string DocumentNumber,
     string Email,
     DateOnly BirthDate,
-    UserStatus Status);
+    string Status);
