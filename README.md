@@ -246,7 +246,7 @@ flowchart LR
 - [x] Registrar usuario
 - [x] Obtener usuario por Id
 - [x] Listar usuarios
-- [ ] Dockerfile de la API y Compose completo (API + PostgreSQL)
+- [x] Dockerfile de la API y Compose completo (API + PostgreSQL)
 - [ ] Auth Service (JWT, Refresh Tokens, Redis)
 - [ ] Core Transactional (Kafka, Outbox)
 - [ ] Nginx y Kubernetes
