@@ -1,9 +1,10 @@
+using System.Net.NetworkInformation;
 using UserManagement.Application.Common.Mediator;
-using UserManagement.Domain.Repositories;
-using UserManagement.Domain.Exceptions;
 using UserManagement.Domain.Errors;
+using UserManagement.Domain.Exceptions;
+using UserManagement.Domain.Repositories;
 
-namespace UserManagement.Application.Users.Queries;
+namespace UserManagement.Application.Users.Queries.GetUserById;
 
 public sealed class GetUserByIdHandler : IRequestHandler<GetUserByIdQuery, GetUserByIdResult?>
 {
@@ -18,10 +19,13 @@ public sealed class GetUserByIdHandler : IRequestHandler<GetUserByIdQuery, GetUs
             ? throw new BusinessException(BusinessErrorCode.UserNotFound, request.Id)
             : new GetUserByIdResult(
             user.Id,
-            $"{user.FullName.Name} {user.FullName.LastName} {user.FullName.SecondLastName}",
+            user.FirstName,
+            user.LastName,
+            user.SecondLastName,
             user.Document.NumberDocument,
             user.Email.Value,
-            user.BirthDate
+            user.BirthDate,
+            user.Status
         );
     }
 }

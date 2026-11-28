@@ -4,6 +4,7 @@ using UserManagement.Application.Common.Mediator;
 using UserManagement.Application.Exceptions;
 using UserManagement.Domain;
 using UserManagement.Domain.Common;
+using UserManagement.Domain.Entities;
 using UserManagement.Domain.Errors;
 using UserManagement.Domain.Repositories;
 
@@ -24,25 +25,24 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, R
     {
         var errors = new List<ValidationError>();
 
-        // Validate Email value-object using TryCreate
         var emailResult = Email.TryCreate(request.Email);
         if (!emailResult.IsSuccess)
             errors.Add(new ValidationError(emailResult.Error!.Code, emailResult.Error.Detail));
 
-        // Document value-object (simple)
         var document = new Document(request.DocumentNumber);
 
         if (await _userRepository.ExistsByDocumentAsync(document, cancellationToken))
             errors.Add(new ValidationError(BusinessErrorCode.ExistingDocumentNumber, document.NumberDocument));
 
-        if (await _userRepository.ExistsByEmailAsync(emailResult.IsSuccess ? emailResult.Value! : new Email(""), cancellationToken))
+        if (emailResult.IsSuccess && await _userRepository.ExistsByEmailAsync(emailResult.Value!, cancellationToken))
             errors.Add(new ValidationError(BusinessErrorCode.ExistingEmail, request.Email));
 
-        // Try create User using TryCreate
         if (emailResult.IsSuccess)
         {
             var createResult = User.TryCreate(
-                new FullName(request.Name, request.LastName, request.SecondLastName),
+                request.Name,
+                request.LastName,
+                request.SecondLastName,
                 document,
                 emailResult.Value!,
                 request.BirthDate);

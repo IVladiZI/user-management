@@ -3,8 +3,9 @@ using Moq;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using UserManagement.Application.Users.Queries;
+using UserManagement.Application.Users.Queries.GetUserById;
 using UserManagement.Domain;
+using UserManagement.Domain.Entities;
 using UserManagement.Domain.Errors;
 using UserManagement.Domain.Exceptions;
 using UserManagement.Domain.Repositories;
@@ -23,7 +24,7 @@ public class GetUserByIdHandlerTests
 
         // Usar TryCreate en lugar de Create o reflexión
         var createResult = User.TryCreate(
-            new FullName("John", "Doe", "Smith"),
+            "John", "Doe", "Smith",
             new Document("DOC-1"),
             new Email("john@doe.com"),
             new DateOnly(DateTime.UtcNow.Year - 25, 1, 1));

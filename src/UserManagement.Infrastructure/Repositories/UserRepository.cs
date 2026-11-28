@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using UserManagement.Domain;
+using UserManagement.Domain.Entities;
 using UserManagement.Domain.Repositories;
 using UserManagement.Infrastructure.Data;
 
@@ -27,5 +28,9 @@ public class UserRepository(UserManagementDbContext context) : IUserRepository
     public async Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await _context.Users.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+    }
+    public async Task<IReadOnlyCollection<User>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        return await context.Users.AsNoTracking().ToListAsync(cancellationToken);
     }
 }
