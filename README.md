@@ -1,28 +1,28 @@
-# UserManagement
+# User Management
 
-API REST para registrar, consultar y listar usuarios. Es el primer servicio de una serie de proyectos de aprendizaje de arquitectura backend (Auth con Redis, Core Transactional con Kafka, Docker, Nginx y Kubernetes).
+API REST para registrar, consultar y listar usuarios. Este proyecto es la base de una serie de servicios de aprendizaje sobre arquitectura backend, autenticacion, Docker, mensajeria y despliegue.
 
-> **Objetivo:** proyecto de aprendizaje. Prioriza entender cada decisión de diseño sobre la velocidad.
+> **Objetivo:** practicar las decisiones de arquitectura y entender el flujo completo de una API, no optimizar por velocidad.
 
 ## Stack
 
-- .NET 10, ASP.NET Core Web API
-- Entity Framework Core 10 + PostgreSQL (Npgsql)
-- Swagger (Swashbuckle) y Serilog
+- .NET 10 y ASP.NET Core
+- Entity Framework Core 10 con PostgreSQL
+- Clean Architecture con CQRS y un mediator propio
+- Result Pattern y entidades de dominio
+- Serilog y Swagger
 - xUnit, Moq y FluentAssertions
 - Docker y Docker Compose
 
 ## Arquitectura
 
-Clean Architecture con CQRS, DDD ligero y Result Pattern. El Mediator es propio (sin MediatR) para entender cómo funciona internamente.
-
 ```mermaid
 flowchart TD
-    API["UserManagement.Api<br/>Controllers, Middlewares, Mappers"]
-    APP["UserManagement.Application<br/>Commands, Queries, Handlers, Mediator"]
-    DOM["UserManagement.Domain<br/>Entities, Value Objects, Result, Interfaces"]
-    INF["UserManagement.Infrastructure<br/>EF Core, Repositories, UnitOfWork"]
-    CON["UserManagement.Contracts<br/>Request y Response DTOs"]
+    API["Api - Controllers, filtros, middleware y mappers"]
+    APP["Application - comandos, queries y handlers"]
+    DOM["Domain - entidades, value objects, interfaces y reglas"]
+    INF["Infrastructure - EF Core, repositorios y mediator"]
+    CON["Contracts - requests y responses"]
 
     API --> APP
     API --> CON
@@ -32,221 +32,293 @@ flowchart TD
     INF --> DOM
 ```
 
-`Domain` no depende de ningún framework. `Infrastructure` implementa las interfaces definidas en `Domain`, lo que invierte la dependencia.
+- `Domain` no depende de los demas proyectos ni de frameworks.
+- `Infrastructure` implementa las interfaces declaradas en `Domain`.
+- `Application` contiene los casos de uso y no conoce ASP.NET ni PostgreSQL.
+- `Api` expone HTTP y transforma los resultados internos en respuestas.
+- `Contracts` define el contrato publico de entrada y salida.
 
-### Flujo de `GET /api/users`
+### Flujo de solicitud
 
 ```mermaid
 sequenceDiagram
     participant C as Cliente
-    participant U as UsersController
-    participant S as ISender (Mediator)
-    participant H as GetUsersHandler
+    participant API as UsersController
+    participant M as ISender
+    participant H as Handler
     participant R as IUserRepository
     participant DB as PostgreSQL
 
-    C->>U: GET /api/users
-    U->>S: Send(GetUsersQuery)
-    S->>H: Handle(query)
-    H->>R: GetAllAsync()
-    R->>DB: SELECT (AsNoTracking)
-    DB-->>R: filas
-    R-->>H: Users
-    H-->>S: GetUsersResult[]
-    S-->>U: GetUsersResult[]
-    U-->>C: 200 OK, UserResponse[]
+    C->>API: Solicitud HTTP
+    API->>M: Send(query o command)
+    M->>H: Handle(...)
+    H->>R: Operacion de repositorio
+    R->>DB: SQL mediante EF Core
+    DB-->>R: Resultado
+    R-->>H: Entidades
+    H-->>M: Resultado
+    M-->>API: Resultado
+    API-->>C: 200, 201, 400 o 404
 ```
 
-El Domain nunca sale hacia la API: `User` pasa a `GetUsersResult` (Application) y luego a `UserResponse` (Contracts).
-
-### Modelo de datos
+## Modelo de datos
 
 ```mermaid
 erDiagram
     USERS {
         uuid Id PK
-        string FirstName
-        string LastName
-        string SecondLastName
-        string NumberDocument
-        string Email
+        text FirstName
+        text LastName
+        text SecondLastName
+        text NumberDocument
+        text Email
         date BirthDate
-        string Status
+        varchar Status
         timestamptz CreatedAt
         timestamptz UpdatedAt
     }
 ```
 
-### Estados del usuario
+El usuario se crea en estado `Active`. Los estados disponibles son `Active` e `Inactive`; el cambio se realiza mediante `Activate()` y `Deactivate()`.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Active: TryCreate
-    Active --> Inactive: Deactivate()
-    Inactive --> Active: Activate()
+    Active --> Inactive: Deactivate
+    Inactive --> Active: Activate
 ```
 
 ## Endpoints
 
-| Método | Ruta | Descripción | Respuestas |
+| Metodo | Ruta | Descripcion | Respuesta |
 |---|---|---|---|
-| POST | `/api/users` | Registra un usuario | 201, 400 |
-| GET | `/api/users/{id}` | Obtiene un usuario por Id | 200, 404 |
-| GET | `/api/users` | Lista todos los usuarios | 200 (lista vacía `[]` si no hay) |
+| `POST` | `/api/users` | Registra un usuario | `201`, `400` |
+| `GET` | `/api/users/{id}` | Obtiene un usuario por Id | `200`, `404` |
+| `GET` | `/api/users` | Lista todos los usuarios | `200` |
 
-Reglas de negocio al registrar: documento único, email único y edad mínima de 18 años.
+Ejemplo para registrar un usuario:
+
+```json
+{
+  "name": "Juan",
+  "lastName": "Perez",
+  "secondLastName": "Lopez",
+  "documentNumber": "DOC-123",
+  "email": "juan@example.com",
+  "birthDate": "2000-01-15"
+}
+```
+
+Las reglas principales son:
+
+- La persona debe tener al menos 18 anos.
+- El numero de documento debe ser unico.
+- El email debe ser unico.
+- Los usuarios no se eliminan; pasan a estado `Inactive`.
 
 ## Requisitos
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- Herramienta de EF Core: `dotnet tool install --global dotnet-ef`
+- .NET 10 SDK
+- Docker Desktop
+- Herramienta global de EF Core:
 
-## Ejecutar todo con Docker (API + PostgreSQL)
+```bash
+dotnet tool install --global dotnet-ef
+```
 
-1. Crear el archivo de variables:
+## Configuracion
+
+Copia el archivo de ejemplo:
 
 ```bash
 cp .env.example .env
 ```
 
-En PowerShell: `Copy-Item .env.example .env`
+En PowerShell:
 
-2. Levantar PostgreSQL y esperar a que esté `healthy`:
+```powershell
+Copy-Item .env.example .env
+```
+
+El `.env.example` contiene:
+
+```env
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=1234567
+POSTGRES_DB=user_management_db
+```
+
+Docker Compose usa estos valores para crear PostgreSQL y para construir la cadena de conexion de la API.
+
+Para ejecutar la API fuera de Docker, configura la misma base de datos en `src/UserManagement.Api/appsettings.Development.json`:
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=user_management_db;Username=postgres;Password=1234567"
+  }
+}
+```
+
+La conexion local no debe incluir `Host=postgres`, porque `postgres` solo existe como nombre de servicio dentro de la red de Docker Compose.
+
+## Ejecutar con Docker
+
+Levanta PostgreSQL y espera a que quede saludable:
 
 ```bash
 docker compose up -d postgres
 docker compose ps
 ```
 
-3. Aplicar migraciones desde la máquina local:
+Aplica las migraciones desde tu maquina:
 
 ```bash
 dotnet ef database update --project src/UserManagement.Infrastructure --startup-project src/UserManagement.Api
 ```
 
-4. Levantar la API:
+Construye y levanta la API:
 
 ```bash
 docker compose up -d --build
 ```
 
-5. Abrir Swagger en http://localhost:8080
+Swagger y la API quedan disponibles en:
 
-La API dentro de Docker se conecta a la BD con `Host=postgres` (nombre del servicio en la red de Compose) mediante la variable `ConnectionStrings__DefaultConnection` definida en `docker-compose.yml`.
+```text
+http://localhost:8080
+```
 
-Puertos: API en 8080 (Docker) y 5001 (Visual Studio). PostgreSQL en 5432.
+## Ejecutar la API localmente
 
-## Cómo levantar el proyecto
-
-### 1. Clonar y configurar variables
+Con PostgreSQL ejecutandose en Docker:
 
 ```bash
-git clone https://github.com/IVladiZI/user-management.git
-cd user-management
-cp .env.example .env
-```
-
-En Windows PowerShell, copia el archivo de variables con:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Edita `.env` y define una contraseña.
-
-### 2. Levantar PostgreSQL con Docker Compose
-
-```bash
-docker compose up -d
-docker compose ps
-```
-
-Espera a que el estado del servicio sea `healthy`.
-
-### 3. Configurar la cadena de conexión
-
-Agrega la sección `ConnectionStrings` al objeto JSON existente en `src/UserManagement.Api/appsettings.Development.json`:
-
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Host=localhost;Port=5432;Database=usermanagement;Username=postgres;Password=<tu_password>"
-  }
-}
-```
-
-Usa los mismos valores que en `.env`.
-
-### 4. Crear las tablas (migraciones)
-
-```bash
+docker compose up -d postgres
 dotnet ef database update --project src/UserManagement.Infrastructure --startup-project src/UserManagement.Api
-```
-
-### 5. Ejecutar la API
-
-```bash
 dotnet run --project src/UserManagement.Api
 ```
 
-En el perfil de desarrollo, Swagger queda disponible en `https://localhost:5001`.
+Las URLs locales se encuentran en `src/UserManagement.Api/Properties/launchSettings.json`:
 
-### 6. Ejecutar los tests
+```text
+https://localhost:5001
+http://localhost:5000
+```
+
+Swagger se sirve desde la raiz mientras el entorno sea `Development`.
+
+## Puertos
+
+| Servicio | Puerto |
+|---|---|
+| API en Docker | `8080` |
+| API local HTTPS | `5001` |
+| API local HTTP | `5000` |
+| PostgreSQL | `5432` |
+
+## Pruebas
+
+Ejecuta todas las pruebas:
 
 ```bash
 dotnet test
 ```
 
-## Comandos útiles de Docker
-
-| Acción | Comando |
-|---|---|
-| Ver contenedores | `docker ps` / `docker ps -a` |
-| Ver logs | `docker compose logs -f postgres` (salir con `Ctrl+C`) |
-| Detener | `docker compose stop` |
-| Iniciar | `docker compose start` |
-| Bajar contenedor (conserva datos) | `docker compose down` |
-| Bajar y borrar datos | `docker compose down -v` |
-| Entrar a psql | `docker exec -it usermanagement-postgres psql -U postgres -d usermanagement` |
+La solucion incluye pruebas de dominio y de application.
 
 ## Migraciones de EF Core
 
-Mantén sincronizados el modelo C#, las migraciones y la base de datos real.
+Las migraciones estan versionadas en `src/UserManagement.Infrastructure/Data/Migrations`. Deben permanecer sincronizadas con el modelo C#, el `ModelSnapshot` y la base de datos.
+
+Aplicar las migraciones existentes:
 
 ```bash
-dotnet ef migrations add <NombreMigracion> --project src/UserManagement.Infrastructure --startup-project src/UserManagement.Api
 dotnet ef database update --project src/UserManagement.Infrastructure --startup-project src/UserManagement.Api
 ```
 
-## Decisiones de diseño
+Crear una migracion despues de modificar las entidades o su configuracion:
 
-- **Entidad `User`:** el estado cambia solo con `Activate()` y `Deactivate()`, nunca asignando `Status`.
-- **Result Pattern:** `User.TryCreate(...)` devuelve `Result` en lugar de lanzar excepciones por validaciones esperadas.
-- **Fechas en UTC:** `DateTimeOffset.UtcNow`. PostgreSQL `timestamptz` normaliza el valor a UTC.
-- **Listas vacías:** `GET /api/users` devuelve `200 []`. Un recurso inexistente devuelve `404`.
-- **Búsqueda futura con POST:** los datos sensibles (documento, email) no deben viajar en la URL por los logs y proxies.
-- **Baja lógica:** los usuarios no se borran, se desactivan.
-- **Sin cuentas ni credenciales aquí:** esos dominios irán en servicios separados.
+```bash
+dotnet ef migrations add <NombreMigracion> --project src/UserManagement.Infrastructure --startup-project src/UserManagement.Api --output-dir Data/Migrations
+dotnet ef database update --project src/UserManagement.Infrastructure --startup-project src/UserManagement.Api
+```
+
+Deshacer la ultima migracion solo si todavia no fue aplicada:
+
+```bash
+dotnet ef migrations remove --project src/UserManagement.Infrastructure --startup-project src/UserManagement.Api
+```
+
+Reiniciar la base de datos de desarrollo y conservar el Dockerfile:
+
+```bash
+docker compose down -v
+docker compose up -d postgres
+dotnet ef database update --project src/UserManagement.Infrastructure --startup-project src/UserManagement.Api
+```
+
+Reglas:
+
+- No edites una migracion que ya se aplico; crea una nueva.
+- No borres la carpeta `Migrations` ni `UserManagementDbContextModelSnapshot.cs`.
+- No ejecutes la API antes de que PostgreSQL tenga estado `healthy`.
+
+## Comandos utiles de Docker
+
+| Accion | Comando |
+|---|---|
+| Ver contenedores | `docker ps` o `docker ps -a` |
+| Estado de Compose | `docker compose ps` |
+| Logs de la API | `docker compose logs -f api` |
+| Logs de PostgreSQL | `docker compose logs -f postgres` |
+| Construir y levantar | `docker compose up -d --build` |
+| Detener | `docker compose stop` |
+| Iniciar | `docker compose start` |
+| Bajar contenedores conservando datos | `docker compose down` |
+| Bajar contenedores y borrar datos | `docker compose down -v` |
+| Ejecutar psql | `docker compose exec postgres psql -U postgres -d user_management_db` |
+| Entrar al contenedor de la API | `docker compose exec api sh` |
+
+## Solucion de problemas
+
+| Sintoma | Causa y solucion |
+|---|---|
+| `28P01: password authentication failed` | La contrasena de PostgreSQL solo se aplica al crear el volumen. Cambiala en `.env`, limpia el volumen con `docker compose down -v` y vuelve a levantar. |
+| El puerto `5432` esta ocupado | Revisa `netstat -ano \| findstr :5432`. Deten el PostgreSQL local o publica otro puerto en Compose. |
+| `No migrations were found in assembly` | Verifica que `UserManagement.Infrastructure/Data/Migrations` exista y contiene el `ModelSnapshot`. |
+| La API de Docker no conecta a PostgreSQL | Dentro de Docker usa `Host=postgres`; fuera de Docker usa `Host=localhost`. |
+| Cambie `.env` y no se aplico | Recrea los contenedores con `docker compose up -d`. Si cambio la contrasena, usa `docker compose down -v` para recrear el volumen. |
+| Swagger no abre en Docker | `ASPNETCORE_ENVIRONMENT` debe ser `Development`, como esta configurado en Compose. |
+
+## Decisiones de diseno
+
+- `UserStatus` cambia exclusivamente mediante `Activate()` y `Deactivate()`.
+- `TryCreate()` devuelve `Result` en lugar de lanzar una excepcion de validacion.
+- `Document` y `Email` son value objects del dominio.
+- Las fechas de nacimiento usan `DateOnly`; las fechas de auditoria usan `DateTimeOffset`.
+- El dominio se transforma a DTOs antes de salir por la API.
+- `GET /api/users` devuelve `200` con una lista vacia cuando no existen usuarios.
+- `GET /api/users/{id}` devuelve `404` cuando el usuario no existe.
 
 ## Roadmap
 
 ```mermaid
 flowchart LR
-    A["UserManagement<br/>(este repo)"] --> B["Auth Service<br/>JWT + Redis"]
-    A -. "eventos" .-> C["Core Transactional<br/>Cuentas y transferencias"]
+    A["User Management"] --> B["Auth Service - JWT y Redis"]
+    A -. "eventos" .-> C["Core Transactional"]
     B --> C
-    N["Nginx<br/>API Gateway"] --> A
+    N["API Gateway"] --> A
     N --> B
     N --> C
     C --> K["Kafka"]
-    K --> M["Movements / Notifications"]
+    K --> M["Movements y Notifications"]
 ```
 
 - [x] Registrar usuario
 - [x] Obtener usuario por Id
 - [x] Listar usuarios
-- [x] Dockerfile de la API y Compose completo (API + PostgreSQL)
-- [ ] Auth Service (JWT, Refresh Tokens, Redis)
-- [ ] Core Transactional (Kafka, Outbox)
+- [x] Dockerfile y Docker Compose
+- [ ] Servicio de autenticacion con JWT y Redis
+- [ ] Servicio transactional con Kafka y Outbox
 - [ ] Nginx y Kubernetes
