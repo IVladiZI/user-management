@@ -31,15 +31,15 @@ public class ExceptionToProblemDetailsMapper : IExceptionToProblemDetailsMapper
             TimeoutException => _factory.CreateProblemDetails(
                 context, (int)HttpStatusCode.GatewayTimeout,
                 "Tiempo de espera excedido",
-                "El servicio de base de datos no respondió a tiempo."),
+                detail: "El servicio de base de datos no respondió a tiempo."),
             NpgsqlException => _factory.CreateProblemDetails(
                 context, (int)HttpStatusCode.BadGateway,
                 "Error de conexión a la base de datos",
-                "No fue posible conectar con PostgreSQL."),
+                detail: "No fue posible conectar con PostgreSQL."),
             DbUpdateException => _factory.CreateProblemDetails(
                 context, (int)HttpStatusCode.Conflict,
                 "Error al actualizar datos",
-                "Ocurrió un problema al persistir cambios."),
+                detail: "Ocurrió un problema al persistir cambios."),
 
             ValidationException vex =>
                 BuildValidationProblemDetails(context, vex),
@@ -65,7 +65,7 @@ public class ExceptionToProblemDetailsMapper : IExceptionToProblemDetailsMapper
             _ => _factory.CreateProblemDetails(
                 context, (int)HttpStatusCode.InternalServerError,
                 "Error interno del servidor",
-                "Ocurrió un error inesperado.")
+                detail: "Ocurrió un error inesperado.")
         };
     }
 
